@@ -142,8 +142,3 @@ Each example is an app with a page at http://localhost:8080, in C# and in TypeSc
 - [Docs](https://docs.skail.dev) (in Portuguese) — getting started, patterns and the API reference
 - [Portal](https://dash.skail.dev) — environments, workloads and the Monitor
 
----
-
-In production: **Nota Gateway** (millions of tax transactions a month).
-
-*freedom to scale.*
