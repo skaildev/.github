@@ -8,7 +8,7 @@
 
 **Plataforma de execução durável**, com Tolerância a falhas sem PhD em sistemas distribuídos.
 
-Escreva código como se falhas não existissem. Cada passo da função vira um checkpoint durável: depois de um crash, um deploy ou um reboot, a execução retoma exatamente de onde parou, sem repetir o que já foi feito. Em C# e em TypeScript.
+Escreva código como se falhas não existissem. Cada operação da função vira um checkpoint durável: depois de um crash, um deploy ou um reboot, a execução retoma exatamente de onde parou, sem repetir o que já foi feito. Em C# e em TypeScript.
 
 ```csharp
 [SkailFunction]
@@ -66,7 +66,7 @@ Com skail: o código acima. `[SkailFunction]` na função e `[SkailCommand]` nos
 
 ## Agentes de IA duráveis
 
-Cada decisão do modelo e cada uso de ferramenta é um passo gravado. Crash no meio de uma cadeia de chamadas? O skail retoma do próximo passo, sem chamar o modelo de novo para o que ele já decidiu.
+Cada decisão do modelo e cada uso de ferramenta é uma operação gravada. Crash no meio de uma cadeia de chamadas? O skail retoma para a própxima operação, sem chamar o modelo de novo para o que ele já decidiu.
 
 ```csharp
 [SkailFunction]
@@ -89,13 +89,13 @@ public async SkailTask<string> AtenderClienteAsync(string pergunta)
 
 ## O que está embutido
 
-**[Execução durável](https://docs.skail.dev/comece-aqui/como-funciona)** — cada passo é um checkpoint. Crash, deploy, reboot: retoma de onde parou. Sem banco de estado, sem fila, sem framework.
+**[Execução durável](https://docs.skail.dev/comece-aqui/como-funciona)** — cada operação é um checkpoint. Crash, deploy, reboot: retoma de onde parou. Sem banco de estado, sem fila, sem framework.
 
-**[Retry automático](https://docs.skail.dev/construa/conceitos/retries-e-idempotencia)** — a SEFAZ caiu? O skail tenta o passo de novo sozinho, com espera crescente, sem repetir os passos que já deram certo. Sem `Polly`. O número de tentativas é configurável no `[SkailCommand]`.
+**[Retry automático](https://docs.skail.dev/construa/conceitos/retries-e-idempotencia)** — a SEFAZ caiu? O skail tenta a operação de novo sozinho, com espera crescente, sem repetir as operações que já deram certo. Sem `Polly`. O número de tentativas é configurável no `[SkailCommand]`.
 
 **[Time Travel Debug](https://docs.skail.dev/referencia/portal/time-travel-debug)** — reproduza uma execução de produção na sua IDE, passo a passo, com os argumentos e os resultados originais, sem tocar nos sistemas externos.
 
-**[Monitor](https://docs.skail.dev/referencia/portal/monitor)** — cada função vira uma árvore de execução: cada passo, cada nova tentativa, entrada e saída, na linha do tempo. Sem instrumentar o código.
+**[Monitor](https://docs.skail.dev/referencia/portal/monitor)** — cada função vira uma árvore de execução: cada operação, cada nova tentativa, entrada e saída, na linha do tempo. Sem instrumentar o código.
 
 **[Zero mudança de paradigma](https://docs.skail.dev/comece-aqui/como-funciona)** — `[SkailFunction]` na função e `[SkailCommand]` nos métodos que fazem I/O (`@SkailFunction()` e `@SkailCommand()` em TypeScript). Seu C# continua C#, seu TypeScript continua TypeScript. Sem DSL, sem JSON de configuração, sem linguagem nova.
 
@@ -140,8 +140,5 @@ Cada exemplo é um app com uma página em http://localhost:8080, em C# e em Type
 - [Docs](https://docs.skail.dev) — primeiros passos, padrões e referência da API
 - [Portal](https://dash.skail.dev) — environments, workloads e o Monitor
 
----
-
-Em produção: **Nota Gateway** (milhões de transações fiscais/mês).
 
 *freedom to scale.*
