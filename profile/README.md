@@ -1,133 +1,110 @@
-🇧🇷 Português · [🇺🇸 English](./README.en.md)
-
-# skail
-
-[![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](./LICENSE)
-[![Docs](https://img.shields.io/badge/docs-skail.gitbook.io-blue)](https://skail.gitbook.io/skail-docs/)
-[![Site](https://img.shields.io/badge/site-skail.dev-black)](https://skail.dev)
-
-**Plataforma de execução durável.** Tolerância a falhas sem PhD em sistemas distribuídos.
-
-Escreva código como se falhas não existissem. Cada `await` vira um checkpoint durável — crash, retry, deploy, reboot — a execução retoma exatamente de onde parou.
-
+🇧🇷 Português · 🇺🇸 English
+skail
+![License: Apache-2.0](https://img.shields.io/badge/License-Apache--2.0-blue.svg)
+![Docs](https://img.shields.io/badge/docs-docs.skail.dev-blue)
+![Site](https://img.shields.io/badge/site-skail.dev-black)
+Plataforma de execução durável. Tolerância a falhas sem PhD em sistemas distribuídos.
+Escreva código como se falhas não existissem. Cada passo da função vira um checkpoint durável: depois de um crash, um deploy ou um reboot, a execução retoma exatamente de onde parou, sem repetir o que já foi feito. Em C# e em TypeScript.
 ```csharp
 [SkailFunction]
-public async SkailTask ProcessarPedidoAsync(Guid pedidoId)
+public async SkailTask<string> FecharPedidoAsync(Pedido pedido)
 {
-    try
-    {
-        await ReservarEstoqueAsync(pedidoId);
-        var pagamento = await CobrarPagamentoAsync(pedidoId);
+    // cada chamada abaixo é um [SkailCommand]: um passo gravado, com retry
+    var reserva = await ReservarEstoqueAsync(pedido);
+    if (!reserva.Confirmada) return "sem estoque";
 
-        if (pagamento.Aprovado)
-        {
-            await EmitirNotaFiscalAsync(pedidoId);
-            await NotificarPedidoConcluidoAsync(pedidoId);
-        }
-    }
-    catch (Exception ex)
+    var cobranca = await CobrarCartaoAsync(pedido);
+    if (!cobranca.Aprovada)
     {
-        // Saga: desfaz os passos anteriores
-        await EstornarPagamentoAsync(pedidoId);
-        await LiberarEstoqueAsync(pedidoId);
-        await NotificarPedidoComFalhaAsync(pedidoId, ex.Message);
+        await LiberarEstoqueAsync(reserva);      // desfaz o passo anterior
+        return "pagamento recusado";
     }
+
+    var nota = await EmitirNotaFiscalAsync(pedido);
+    if (!nota.Autorizada)
+    {
+        await EstornarCobrancaAsync(cobranca);   // desfaz em ordem inversa:
+        await LiberarEstoqueAsync(reserva);      // primeiro o estorno, depois o estoque
+        return "cancelado com estorno";
+    }
+
+    return "confirmado";
 }
 ```
-
-Saga durável em `try/catch` nativo. Sem classe `Saga`, sem state machine, sem framework dedicado. Se o servidor cair entre `CobrarPagamentoAsync` e `EmitirNotaFiscalAsync`, a execução retoma em `EmitirNotaFiscalAsync` quando o servidor voltar.
-
-## O que muda na prática
-
-Sem skail, uma saga dessas precisa de:
-
+Uma saga durável em código comum: `if`, `return` e as compensações em ordem inversa. Sem classe `Saga`, sem state machine, sem framework dedicado. Se o servidor cair entre `CobrarCartaoAsync` e `EmitirNotaFiscalAsync`, a execução retoma em `EmitirNotaFiscalAsync` quando o servidor voltar, sem cobrar o cartão de novo.
+Em TypeScript é o mesmo código, com decorators:
+```ts
+@SkailFunction()
+async FecharPedido(pedido: Pedido): Promise<string> {
+  const reserva = await this.ReservarEstoque(pedido); // @SkailCommand()
+  if (!reserva.confirmada) return "sem estoque";
+  // ...
+}
 ```
+O que muda na prática
+Sem skail, uma saga dessas precisa de:
+```text
 MassTransit/NServiceBus saga         → classe de state machine
 Polly retry policies                 → config por chamada externa
-Hangfire/Quartz                      → timer pra agendar retentativa
-Dead letter queue                    → tratamento de falha irrecuperável
+Hangfire/Quartz                      → timer para agendar a nova tentativa
+Banco de estado                      → saber em que passo cada pedido parou
 Datadog/ELK                          → observabilidade customizada
-──────────────────────────────────────
-~400 linhas de infraestrutura por fluxo
 ```
-
-Com skail: `try/catch`. 35 linhas. O atributo `[SkailFunction]` entrega o resto.
-
-## Agentes IA duráveis
-
-Cada tool call de um agente IA é um checkpoint. Crash no meio de uma cadeia de 47 tool calls? O skail retoma da tool call 48 — sem re-executar as 47 anteriores.
-
+Com skail: o código acima. `[SkailFunction]` na função e `[SkailCommand]` nos passos entregam o resto.
+Agentes de IA duráveis
+Cada decisão do modelo e cada uso de ferramenta é um passo gravado. Crash no meio de uma cadeia de chamadas? O skail retoma do próximo passo, sem chamar o modelo de novo para o que ele já decidiu.
 ```csharp
 [SkailFunction]
-public async Task<string> RunAgentAsync(string prompt)
+public async SkailTask<string> AtenderClienteAsync(string pergunta)
 {
-    var ctx = new AgentContext(prompt);
+    var conversa = new List<string> { pergunta };
 
-    // cada tool call vira um checkpoint durável
-    while (!ctx.IsDone)
+    for (var passo = 1; passo <= 6; passo++)
     {
-        var action = await Llm.DecideAsync(ctx);
-        var result = await Tool.RunAsync(action);
+        var decisao = await DecidirProximoPassoAsync(conversa.ToArray());   // [SkailCommand]: o modelo
+        if (decisao.Resposta is not null) return decisao.Resposta;
 
-        // crash aqui? retoma do último checkpoint
-        ctx = ctx.With(action, result);
+        var resultado = await UsarFerramentaAsync(decisao.Ferramenta, decisao.Argumento);   // [SkailCommand]
+        conversa.Add(resultado);   // crash aqui? retoma daqui, sem perguntar ao modelo de novo
     }
 
-    return ctx.FinalAnswer;
+    return await PassarParaUmaPessoaAsync(conversa.ToArray());
 }
 ```
-
-## O que está embutido
-
-**[Execução durável](https://skail.gitbook.io/skail-docs/)** — cada step é checkpoint. Crash, deploy, reboot: retoma de onde parou. Sem banco de estado, sem fila, sem framework.
-
-**[Retry automático](https://skail.gitbook.io/skail-docs/)** — SefaZ fora do ar? O skail retoma quando ela voltar. Sem `Polly`, sem dead letter queue. Basta escrever `await notaFiscalSrv.EmitirAsync(pedido)` — a resiliência é nativa.
-
-**[Time Travel Debug](https://skail.gitbook.io/skail-docs/)** — reproduza qualquer execução com o estado exato de produção. Rode só o passo que falhou, com os dados reais daquele momento. Sem tentar reproduzir o bug num ambiente diferente.
-
-**[Monitor](https://skail.gitbook.io/skail-docs/)** — cada função vira uma árvore de execução. Cada passo, cada retry, input e output — tudo na timeline. Sem instrumentar código, sem Datadog custom.
-
-**[Zero mudança de paradigma](https://skail.gitbook.io/skail-docs/)** — `[SkailFunction]` num método, `[SkailCommand]` na classe. Seu C# continua C#. Sem DSL, sem JSON de configuração, sem linguagem nova.
-
-## Quick start
-
+O que está embutido
+Execução durável — cada passo é um checkpoint. Crash, deploy, reboot: retoma de onde parou. Sem banco de estado, sem fila, sem framework.
+Retry automático — a SEFAZ caiu? O skail tenta o passo de novo sozinho, com espera crescente, sem repetir os passos que já deram certo. Sem `Polly`. O número de tentativas é configurável no `[SkailCommand]`.
+Time Travel Debug — reproduza uma execução de produção na sua IDE, passo a passo, com os argumentos e os resultados originais, sem tocar nos sistemas externos.
+Monitor — cada função vira uma árvore de execução: cada passo, cada nova tentativa, entrada e saída, na linha do tempo. Sem instrumentar o código.
+Zero mudança de paradigma — `[SkailFunction]` na função e `[SkailCommand]` nos métodos que fazem I/O (`@SkailFunction()` e `@SkailCommand()` em TypeScript). Seu C# continua C#, seu TypeScript continua TypeScript. Sem DSL, sem JSON de configuração, sem linguagem nova.
+Quick start
+No portal, crie a conta e um environment, e registre o workload do exemplo: `usdquote:v1.0.0` para a cotação do dólar. O Quickstart mostra o passo a passo.
+Clone o exemplo e rode:
 ```bash
-dotnet new skail-app -n MeuProjeto
-cd MeuProjeto && dotnet run
+git clone https://github.com/skaildev/skail-usd-quote-dotnet   # ou skail-usd-quote-node
+cd skail-usd-quote-dotnet                                         # ou skail-usd-quote-node
+cp .env.example .env    # preencha SKAIL_SIDECAR, SKAIL_NAMESPACE e SKAIL_KEY (portal > Environments & keys > Connect)
+scripts/run.sh          # depois abra http://localhost:8080
 ```
-
-```bash
-curl -X POST "${SKAIL_BASE_URL}/api/v1/trigger/meu-projeto/v1/ProcessarPedido/$(uuidgen)" \
-  -H "Authorization: Bearer ${SKAIL_KEY}" -H "Skail-namespace: ${SKAIL_NAMESPACE}" \
-  -d '["pedido-001"]'
-```
-
-Acompanhe no [Monitor](https://app.skailhq.com): cada passo, cada retry, input e output na timeline.
-
-## Exemplos
-
-| Padrão | O que mostra |
-|--------|-------------|
-| [`saga-compensation`](./examples/saga-compensation/) | Saga com compensação automática via `try/catch` nativo |
-| [`billing-retry`](./examples/billing-retry/) | Retry automático em falha externa + `Delay` de 24h sem cron |
-| [`webhook-bridge`](./examples/webhook-bridge/) | Hibernação durável esperando sinal externo via `WaitForEvent` |
-| [`human-approval`](./examples/human-approval/) | Aprovação humana com prazo: `WhenAny(WaitForEvent, Delay)` |
-| [`polling-timeout`](./examples/polling-timeout/) | Operação externa lenta vs. deadline — `WhenAny` por referência |
-| [`hello-world`](./examples/hello-world/) | A menor função durável possível |
-
-Cada exemplo compila e roda. Copie, cole, `dotnet run`.
-
-## Linguagens
-
-**C# (.NET 8+) hoje · qualquer linguagem via REST.** Dois endpoints HTTP, três cabeçalhos — Node, Python, Go, Java, Delphi, Ruby, qualquer sistema que faz `POST`. Detalhes em [`llms.txt`](./llms.txt).
-
-## Mais
-
-- [Docs](https://skail.gitbook.io/skail-docs/) — getting started, padrões, referência de API
-- [`llms.txt`](./llms.txt) — referência condensada para Claude, Cursor, Copilot
-
+No Windows, no PowerShell: `copy .env.example .env` e depois `powershell -ExecutionPolicy Bypass -File scripts\run.ps1`.
+O script roda o exemplo com o que a máquina tiver: Docker, depois Podman, depois o SDK do .NET ou o Node.js, conforme o repositório. Cada passo aparece no Monitor. Os outros exemplos funcionam do mesmo jeito; o workload de cada um está no `.env.example`.
+Exemplos
+Cada exemplo é um app com uma página em http://localhost:8080, em C# e em TypeScript.
+Exemplo	O que mostra	C#	TypeScript
+Cotação do dólar	Espera durável e um evento externo para parar	dotnet	node
+Saga	Compensação em ordem inversa quando um passo não dá certo	dotnet	node
+Webhook de pagamento	Reenvios do mesmo evento caem na mesma execução	dotnet	node
+Aprovação de compra	Aprovação humana, com prazo e escalonamento	dotnet	node
+Assinatura de contrato	Duas assinaturas em qualquer ordem, com prazo e compensação	dotnet	node
+Cobrança recorrente	Teste grátis, cobrança mensal, nova tentativa e cancelamento	dotnet	node
+Faturamento em lote	Fan-out e fan-in, com nova tentativa por nota	dotnet	node
+Importação de catálogo	Uma página do catálogo por passo, retomando de onde parou	dotnet	node
+Agente com ferramentas	Agente de IA que não repete decisões depois de um crash	dotnet	node
+Linguagens
+Funções duráveis em C# (.NET 8+) e TypeScript (Node.js 20.12+). De qualquer outra linguagem — Python, Go, Java, Delphi, Ruby — você inicia funções e envia eventos pela API HTTP: duas rotas e três cabeçalhos, para qualquer sistema que faz `POST`.
+Mais
+Docs — primeiros passos, padrões e referência da API
+Portal — environments, workloads e o Monitor
 ---
-
-Em produção: **Nota Gateway** (milhões de transações fiscais/mês).
-
-*freedom to scale.*
+Em produção: Nota Gateway (milhões de transações fiscais/mês).
+freedom to scale.
