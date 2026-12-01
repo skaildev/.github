@@ -6,7 +6,7 @@
 [![Docs](https://img.shields.io/badge/docs-docs.skail.dev-blue)](https://docs.skail.dev)
 [![Site](https://img.shields.io/badge/site-skail.dev-black)](https://skail.dev)
 
-**Plataforma de execução durável.** Tolerância a falhas sem PhD em sistemas distribuídos.
+**Plataforma de execução durável**, com tolerância a falhas sem PhD em sistemas distribuídos.
 
 Escreva código como se falhas não existissem. Cada passo da função vira um checkpoint durável: depois de um crash, um deploy ou um reboot, a execução retoma exatamente de onde parou, sem repetir o que já foi feito. Em C# e em TypeScript.
 
