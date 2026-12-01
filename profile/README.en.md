@@ -2,7 +2,9 @@
 
 # skail
 
-[Apache 2.0 license](https://www.apache.org/licenses/LICENSE-2.0) · [Documentation](https://docs.skail.dev/) · [Website](https://skail.dev)
+[![License: Apache-2.0](https://img.shields.io/badge/License-Apache--2.0-blue.svg)](https://www.apache.org/licenses/LICENSE-2.0)
+[![Docs](https://img.shields.io/badge/docs-docs.skail.dev-blue)](https://docs.skail.dev)
+[![Site](https://img.shields.io/badge/site-skail.dev-black)](https://skail.dev)
 
 **Durable execution platform.** Fault tolerance without a PhD in distributed systems.
 
@@ -28,7 +30,7 @@ public async SkailTask<string> CloseOrderAsync(Order order)
     {
         await RefundChargeAsync(charge);        // undo in reverse order:
         await ReleaseStockAsync(reservation);   // the refund first, then the stock
-        return "cancelled with refund";
+        return "canceled with refund";
     }
 
     return "confirmed";
@@ -104,23 +106,23 @@ The docs are in Portuguese.
 1. In the [portal](https://dash.skail.dev), create an account and an environment, and register the workload of the example: `usdquote:v1.0.0` for the USD quote. The [Quickstart](https://docs.skail.dev/comece-aqui/quickstart) shows the steps.
 2. Clone the example and run it:
 
-   ```bash
-   git clone https://github.com/skaildev/skail-usd-quote-dotnet   # or skail-usd-quote-node
-   cd skail-usd-quote-dotnet  # or skail-usd-quote-node
-   cp .env.example .env    # fill in SKAIL_SIDECAR, SKAIL_NAMESPACE and SKAIL_KEY (portal > Environments & keys > Connect)
-   scripts/run.sh          # then open http://localhost:8080
-   ```
+```bash
+git clone https://github.com/skaildev/skail-usd-quote-dotnet   # or skail-usd-quote-node
+cd skail-usd-quote-dotnet                                         # or skail-usd-quote-node
+cp .env.example .env    # fill in SKAIL_SIDECAR, SKAIL_NAMESPACE and SKAIL_KEY (portal > Environments & keys > Connect)
+scripts/run.sh          # then open http://localhost:8080
+```
 
-   On Windows, in PowerShell: `copy .env.example .env`, then `powershell -ExecutionPolicy Bypass -File scripts\run.ps1`.
+On Windows, in PowerShell: `copy .env.example .env`, then `powershell -ExecutionPolicy Bypass -File scripts\run.ps1`.
 
 The script runs the example with what the machine has: Docker, then Podman, then the .NET SDK or Node.js, depending on the repository. Each step shows up in the [Monitor](https://dash.skail.dev/monitor). The other examples work the same way; the workload of each one is in its `.env.example`.
 
 ## Examples
 
-Each example is an app with a page at `http://localhost:8080`, in C# and in TypeScript.
+Each example is an app with a page at http://localhost:8080, in C# and in TypeScript.
 
 | Example | What it shows | C# | TypeScript |
-| --- | --- | --- | --- |
+|---|---|---|---|
 | USD quote | A durable wait, and an external event to stop it | [dotnet](https://github.com/skaildev/skail-usd-quote-dotnet) | [node](https://github.com/skaildev/skail-usd-quote-node) |
 | Saga | Compensation in reverse order when a step does not work out | [dotnet](https://github.com/skaildev/skail-saga-dotnet) | [node](https://github.com/skaildev/skail-saga-node) |
 | Payment webhook | Resends of the same event land on the same run | [dotnet](https://github.com/skaildev/skail-payment-webhook-dotnet) | [node](https://github.com/skaildev/skail-payment-webhook-node) |
@@ -140,8 +142,3 @@ Each example is an app with a page at `http://localhost:8080`, in C# and in Type
 - [Docs](https://docs.skail.dev) (in Portuguese) — getting started, patterns and the API reference
 - [Portal](https://dash.skail.dev) — environments, workloads and the Monitor
 
----
-
-In production: **Nota Gateway** (millions of tax transactions a month).
-
-*freedom to scale.*
