@@ -140,5 +140,3 @@ Cada exemplo é um app com uma página em http://localhost:8080, em C# e em Type
 - [Docs](https://docs.skail.dev) — primeiros passos, padrões e referência da API
 - [Portal](https://dash.skail.dev) — environments, workloads e o Monitor
 
-
-*freedom to scale.*
